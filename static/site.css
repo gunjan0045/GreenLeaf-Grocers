@@ -1,0 +1,8 @@
+body {
+  min-height: 100vh;
+}
+
+.navbar-brand {
+  color: #236043;
+  font-weight: 600;
+}

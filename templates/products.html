@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Products | GreenLeaf Grocers</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/static/site.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+  <nav class="navbar bg-white border-bottom">
+    <div class="container">
+      <a class="navbar-brand" href="/admin">GreenLeaf Grocers</a>
+      <form method="post" action="/logout"><button class="btn btn-outline-secondary btn-sm">Log out</button></form>
+    </div>
+  </nav>
+  <main class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div><h1 class="h3 mb-1">Products</h1><p class="text-secondary mb-0">Signed in as {{ user.username }}</p></div>
+      <a class="btn btn-success" href="/products/new">Add product</a>
+    </div>
+    {% if message %}<div class="alert alert-success">{{ message }}</div>{% endif %}
+    {% for error in import_errors or [] %}<div class="alert alert-danger py-2 mb-2">{{ error }}</div>{% endfor %}
+    <section class="bg-white border rounded p-3 mb-3">
+      <form method="get" action="/products" class="row g-2 align-items-end">
+        <div class="col-md-5"><label class="form-label" for="q">Search</label><input id="q" name="q" value="{{ q }}" class="form-control" placeholder="Name or category"></div>
+        <div class="col-md-3"><label class="form-label" for="category">Category</label><select id="category" name="category" class="form-select"><option value="">All categories</option>{% for item in categories %}<option value="{{ item.category }}" {% if category == item.category %}selected{% endif %}>{{ item.category }}</option>{% endfor %}</select></div>
+        <div class="col-md-2"><label class="form-label" for="stock">Stock</label><select id="stock" name="stock" class="form-select"><option value="all" {% if stock != "low" %}selected{% endif %}>All stock</option><option value="low" {% if stock == "low" %}selected{% endif %}>Low stock</option></select></div>
+        <div class="col-md-2"><button class="btn btn-outline-success w-100">Filter</button></div>
+      </form>
+    </section>
+    <div class="table-responsive bg-white border rounded">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Reorder at</th><th>Expiry</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for product in products %}
+          <tr><td>{{ product.name }}</td><td>{{ product.category }}</td><td>{{ "%.2f"|format(product.unit_price) }}</td><td>{{ product.stock_qty }}</td><td>{{ product.reorder_level }}</td><td>{{ product.expiry_date or "-" }}</td><td class="text-nowrap"><a class="btn btn-sm btn-outline-primary" href="/products/{{ product.product_id }}/edit">Edit</a> <form method="post" action="/products/{{ product.product_id }}/delete" class="d-inline" onsubmit="return confirm('Archive this product?')"><button class="btn btn-sm btn-outline-danger">Archive</button></form></td></tr>
+        {% else %}<tr><td colspan="7" class="text-center text-secondary py-4">No matching active products.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <section class="mt-4">
+      <h2 class="h5">Import products from CSV</h2>
+      <p class="small text-secondary">Required headers: name, category, unit_price, stock_qty, reorder_level. Optional: expiry_date, supplier_id.</p>
+      <form method="post" action="/products/import" enctype="multipart/form-data" class="d-flex gap-2">
+        <input type="file" name="file" accept=".csv,text/csv" class="form-control" required>
+        <button class="btn btn-outline-success text-nowrap">Import CSV</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>
