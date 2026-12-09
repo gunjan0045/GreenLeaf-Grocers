@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Create bill | GreenLeaf Grocers{% endblock %}
+{% block body_class %}app-shell{% endblock %}
+{% block main_class %}billing-page{% endblock %}
+{% block content %}
+  <div class="container py-4">
+    <div class="page-heading"><div><p class="eyebrow">Point of sale</p><h1>Create bill</h1><p class="text-secondary mb-0">Search the catalogue, add items, and confirm the cart.</p></div><a class="btn btn-outline-success" href="/cashier"><i class="bi bi-arrow-left"></i> Dashboard</a></div>
+    {% for error in errors %}<div class="alert alert-danger py-2">{{ error }}</div>{% endfor %}
+    {% if not products %}<div class="alert alert-warning">No active products are available for billing.</div>{% else %}
+    <div id="pos-app" data-products='{{ products|tojson }}' data-initial-cart='{{ form_rows|tojson }}' data-initial-discount="{{ discount_value }}">
+      <form method="post" action="/billing" id="checkout-form">
+        <div class="pos-layout">
+          <section class="pos-catalogue">
+            <label class="visually-hidden" for="product-search">Search products</label>
+            <div class="pos-search"><i class="bi bi-search" aria-hidden="true"></i><input id="product-search" type="search" class="form-control" placeholder="Search products by name or category" autocomplete="off"><kbd>/</kbd></div>
+            <div class="pos-list-heading"><h2>Product catalogue</h2><span>{{ products|length }} products</span></div>
+            <div id="search-results" class="pos-product-results" aria-live="polite"></div>
+            <div class="pos-list-heading cart-heading"><h2>Your cart</h2><span id="cart-count">0 items</span></div>
+            <div id="cart-empty" class="pos-empty"><i class="bi bi-basket3"></i><strong>Your cart is empty</strong><span>Add a product from the catalogue to get started.</span></div>
+            <div id="cart-items" class="pos-cart-items"></div>
+            <div id="billing-message" class="notice notice--error" role="alert" hidden></div>
+          </section>
+          <aside class="pos-checkout">
+            <p class="eyebrow">Order summary</p><h2>Checkout</h2>
+            <div class="checkout-line"><span>Subtotal</span><strong id="cart-subtotal">₹0.00</strong></div>
+            <div class="discount-field"><label class="form-label" for="discount">Discount (₹)</label><div class="input-group"><span class="input-group-text">₹</span><input id="discount" name="discount" type="number" min="0" step="0.01" value="{{ discount_value }}" class="form-control" inputmode="decimal"></div></div>
+            <p id="discount-error" class="discount-error" hidden>Discount cannot exceed the subtotal.</p>
+            <div class="checkout-customer-fields">
+              <label class="form-label" for="customer_name">Customer name <span>(optional)</span></label><input id="customer_name" name="customer_name" value="{{ customer_name }}" maxlength="100" class="form-control" autocomplete="name">
+              <label class="form-label" for="customer_phone">Customer phone <span>(optional)</span></label><input id="customer_phone" name="customer_phone" value="{{ customer_phone }}" maxlength="30" class="form-control" inputmode="tel" autocomplete="tel">
+              <label class="form-label" for="payment_method">Payment method</label><select id="payment_method" name="payment_method" class="form-select"><option value="Cash" {% if payment_method == 'Cash' %}selected{% endif %}>Cash</option><option value="UPI" {% if payment_method == 'UPI' %}selected{% endif %}>UPI · demo only</option><option value="Card" {% if payment_method == 'Card' %}selected{% endif %}>Card</option></select>
+            </div>
+            <div class="checkout-total"><span>Total due</span><strong id="cart-total">₹0.00</strong></div>
+            <button type="submit" class="btn btn-success w-100 checkout-submit"><i class="bi bi-receipt"></i> Complete bill</button>
+            <p class="checkout-note"><i class="bi bi-shield-check"></i> Stock is rechecked when you complete the bill.</p>
+          </aside>
+        </div>
+      </form>
+    </div>
+    <script src="/static/billing.js?v=20261207-inr" defer></script>
+    {% endif %}
+  </div>
+{% endblock %}

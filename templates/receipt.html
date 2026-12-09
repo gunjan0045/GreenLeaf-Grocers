@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Bill {{ sale.sale_id }} | GreenLeaf Grocers{% endblock %}
+{% block body_class %}app-shell{% endblock %}
+{% block content %}
+  <div class="container py-4 form-page" style="max-width: 760px;">
+    <div class="d-flex justify-content-between align-items-start mb-3"><div><p class="eyebrow">GreenLeaf Grocers · Customer receipt</p><h1 class="h3 mb-1">{{ sale.bill_no }}</h1><p class="text-secondary mb-0">{{ sale.sale_date }} · {{ sale.sale_time }}</p></div><div class="d-flex gap-2"><a class="btn btn-outline-success btn-sm" href="/sales/{{ sale.sale_id }}/csv"><i class="bi bi-download"></i> CSV</a><button class="btn btn-success btn-sm" onclick="window.print()"><i class="bi bi-printer"></i> Print</button></div></div>
+    <div class="receipt-meta"><span>Cashier <strong>{{ sale.username }}</strong></span><span>Customer <strong>{{ sale.customer_name or "Walk-in" }}</strong></span>{% if sale.customer_phone %}<span>Phone <strong>{{ sale.customer_phone }}</strong></span>{% endif %}<span>Payment <strong>{{ sale.payment_method }}</strong></span><span>Status <strong class="payment-badge payment-badge--{{ sale.payment_status|lower }}">{{ sale.payment_status }}</strong></span></div>
+    <div class="table-responsive bg-white border rounded"><table class="table mb-0"><thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead><tbody>{% for item in items %}<tr><td>{{ item.name }}</td><td>{{ item.quantity }}</td><td>{{ item.price|inr }}</td><td>{{ (item.price * item.quantity)|inr }}</td></tr>{% endfor %}</tbody><tfoot><tr><th colspan="3">Subtotal</th><td>{{ subtotal|inr }}</td></tr><tr><th colspan="3">Discount</th><td>{{ sale.discount|inr }}</td></tr><tr><th colspan="3">Total</th><td><strong>{{ sale.total_amount|inr }}</strong></td></tr></tfoot></table></div>
+    {% if sale.payment_status == "Pending" %}
+      <section class="payment-panel">
+        <p class="eyebrow">Payment</p><h2>Choose payment method</h2>
+        <form method="post" action="/sales/{{ sale.sale_id }}/payment" class="payment-actions">
+          <label for="receipt-payment-method">Payment method</label><select id="receipt-payment-method" name="payment_method" class="form-select">{% for method in ["Cash", "UPI", "Card"] %}<option value="{{ method }}" {% if sale.payment_method == method %}selected{% endif %}>{{ method }}</option>{% endfor %}</select>
+          <button class="btn btn-success" type="submit"><i class="bi bi-check2-circle"></i> Mark as Paid</button>
+        </form>
+        {% if demo_qr %}<div class="demo-qr" id="demo-upi-qr" {% if sale.payment_method != 'UPI' %}hidden{% endif %}><img src="{{ demo_qr }}" alt="Demo-only QR for bill {{ sale.bill_no }}"><div><strong>Demo only</strong><span>This QR is not a payment request. No money will be collected.</span></div></div>{% endif %}
+      </section>
+    {% endif %}
+    <a class="btn btn-success mt-3" href="/billing"><i class="bi bi-cart-plus"></i> New bill</a>
+    <a class="btn btn-outline-success mt-3" href="/sales/recent"><i class="bi bi-receipt"></i> Recent bills</a>
+  </div>
+  {% if demo_qr %}<script>
+    const receiptMethod = document.querySelector("#receipt-payment-method");
+    const demoQr = document.querySelector("#demo-upi-qr");
+    receiptMethod?.addEventListener("change", () => {
+      demoQr.hidden = receiptMethod.value !== "UPI";
+    });
+  </script>{% endif %}
+{% endblock %}

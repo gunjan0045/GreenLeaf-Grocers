@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Recent bills | GreenLeaf Grocers{% endblock %}
+{% block body_class %}app-shell{% endblock %}
+{% block content %}
+  <div class="container py-4">
+    <div class="page-heading"><div><p class="eyebrow">Cashier checkout history</p><h1>Recent bills</h1><p class="text-secondary">Your latest 50 bills. Select one to reopen its receipt.</p></div><a class="btn btn-success" href="/billing"><i class="bi bi-cart-plus"></i> Create a bill</a></div>
+    <div class="table-responsive bg-white border rounded"><table class="table table-hover align-middle mb-0"><thead><tr><th>Bill number</th><th>Date</th><th>Time</th><th>Total</th><th>Method</th><th>Status</th><th></th></tr></thead><tbody>
+      {% for bill in bills %}<tr><td><strong>{{ bill.bill_no }}</strong></td><td>{{ bill.sale_date }}</td><td>{{ bill.sale_time }}</td><td>{{ bill.total_amount|inr }}</td><td>{{ bill.payment_method }}</td><td><span class="payment-badge payment-badge--{{ bill.payment_status|lower }}">{{ bill.payment_status }}</span></td><td><a class="btn btn-sm btn-outline-success" href="/sales/{{ bill.sale_id }}">Reopen</a></td></tr>{% else %}<tr><td colspan="7" class="empty-state">No bills yet. Start with your first checkout.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+{% endblock %}

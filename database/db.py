@@ -1,5 +1,6 @@
 import os
 import sqlite3
+from datetime import date
 from pathlib import Path
 
 
@@ -25,6 +26,8 @@ def init_db(database_path: str | Path | None = None) -> None:
     CREATE TABLE IF NOT EXISTS users (
         user_id INTEGER PRIMARY KEY AUTOINCREMENT,
         username TEXT NOT NULL UNIQUE,
+        email TEXT,
+        full_name TEXT NOT NULL DEFAULT '',
         password_hash TEXT NOT NULL,
         role TEXT NOT NULL CHECK (role IN ('admin', 'cashier'))
     );
@@ -76,3 +79,62 @@ def init_db(database_path: str | Path | None = None) -> None:
 
     with connect_db(database_path) as connection:
         connection.executescript(schema)
+        _migrate_users(connection)
+        _migrate_sales(connection)
+
+
+def _migrate_users(connection: sqlite3.Connection) -> None:
+    columns = {
+        row["name"] for row in connection.execute("PRAGMA table_info(users)")
+    }
+    if "full_name" not in columns:
+        connection.execute(
+            "ALTER TABLE users ADD COLUMN full_name TEXT NOT NULL DEFAULT ''"
+        )
+    if "email" not in columns:
+        connection.execute("ALTER TABLE users ADD COLUMN email TEXT")
+    connection.execute(
+        """CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique
+           ON users (email COLLATE NOCASE) WHERE email IS NOT NULL AND email <> ''"""
+    )
+
+
+def _migrate_sales(connection: sqlite3.Connection) -> None:
+    columns = {
+        row["name"] for row in connection.execute("PRAGMA table_info(sales)")
+    }
+    additions = {
+        "bill_no": "TEXT",
+        "customer_name": "TEXT",
+        "customer_phone": "TEXT",
+        "payment_method": "TEXT NOT NULL DEFAULT 'Cash' CHECK (payment_method IN ('Cash', 'UPI', 'Card'))",
+        "payment_status": "TEXT NOT NULL DEFAULT 'Paid' CHECK (payment_status IN ('Pending', 'Paid'))",
+    }
+    for column, definition in additions.items():
+        if column not in columns:
+            connection.execute(f"ALTER TABLE sales ADD COLUMN {column} {definition}")
+
+    used_numbers = set()
+    rows = connection.execute(
+        "SELECT sale_id, sale_date, bill_no FROM sales ORDER BY sale_id"
+    ).fetchall()
+    for row in rows:
+        bill_no = row["bill_no"]
+        if not bill_no or bill_no in used_numbers:
+            date_prefix = row["sale_date"][:4]
+            year = date_prefix if len(date_prefix) == 4 and date_prefix.isdigit() else str(date.today().year)
+            bill_no = f"GL-{year}-{row['sale_id']:04d}"
+            suffix = 1
+            while bill_no in used_numbers:
+                bill_no = f"GL-{year}-{row['sale_id']:04d}-{suffix}"
+                suffix += 1
+            connection.execute(
+                "UPDATE sales SET bill_no = ? WHERE sale_id = ?",
+                (bill_no, row["sale_id"]),
+            )
+        used_numbers.add(bill_no)
+
+    connection.execute(
+        """CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_bill_no_unique
+           ON sales (bill_no) WHERE bill_no IS NOT NULL AND bill_no <> ''"""
+    )

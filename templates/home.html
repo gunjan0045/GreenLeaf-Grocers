@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}GreenLeaf Grocers | Store access{% endblock %}
+{% block body_class %}auth-shell{% endblock %}
+{% block content %}
+  <main class="auth-layout">
+    <section class="brand-panel">
+      <p class="eyebrow">Fresh goods. Thoughtful operations.</p>
+      <h1>Good food<br>moves us<br><em>forward.</em></h1>
+      <p class="brand-copy">A calmer way to keep the shelves ready and every checkout moving.</p>
+      <figure class="produce-figure">
+        <img src="https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&amp;fit=crop&amp;w=1200&amp;q=85" alt="Fresh produce arranged at a grocery market" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+        <div class="produce-fallback" hidden><span>FIELD NOTES&nbsp; / &nbsp;01</span><strong>Fresh from<br>the market.</strong><i>Seasonal goods · daily care</i></div>
+        <figcaption><span>MARKET FLOOR</span><span>FRESH · LOCAL · DAILY</span></figcaption>
+      </figure>
+      <div class="brand-bottom"><span>01 — EVERYDAY ESSENTIALS</span><span>GREENLEAF / OPERATIONS</span></div>
+    </section>
+    <section class="portal-panel">
+      <div class="portal-heading"><p class="eyebrow">Welcome to GreenLeaf</p><h2>Where would<br>you like to start?</h2><p class="panel-copy">Choose your store role to sign in or create an account.</p></div>
+      <article class="access-card access-card--admin">
+        <div class="access-card-top"><span class="role-icon role-icon--admin">A</span><span class="role-caption">01 / MANAGEMENT</span></div>
+        <h3>Admin</h3><p>Products, stock and store setup.</p>
+        <div class="access-actions"><a class="primary-action" href="/login?role=admin">Admin sign in <span aria-hidden="true">&#8594;</span></a><a class="secondary-action" href="/signup?role=admin">Create admin account</a></div>
+        {% if not admin_signup_enabled %}<small class="access-note">Admin registration requires an owner setup code.</small>{% endif %}
+      </article>
+      <article class="access-card access-card--cashier">
+        <div class="access-card-top"><span class="role-icon role-icon--cashier">C</span><span class="role-caption">02 / CHECKOUT</span></div>
+        <h3>Cashier</h3><p>Fast checkout and clear receipts.</p>
+        <div class="access-actions"><a class="primary-action" href="/login?role=cashier">Cashier sign in <span aria-hidden="true">&#8594;</span></a><a class="secondary-action" href="/signup?role=cashier">Create cashier account</a></div>
+      </article>
+      <p class="portal-footnote">Each account only sees the tools permitted for its role.</p>
+    </section>
+  </main>
+  <section class="home-about">
+    <div><p class="eyebrow">About GreenLeaf</p><h2>Good food, well looked after.</h2></div>
+    <p>GreenLeaf Grocers brings everyday inventory, checkout and store reporting into one simple workspace for the people who keep the shop moving.</p>
+  </section>
+  <section class="home-steps">
+    <div class="home-steps-heading"><p class="eyebrow">How it works</p><h2>Three steps.<br>One smoother store.</h2></div>
+    <article><span>01</span><h3>Keep stock current</h3><p>Manage products, quantities and supplier details in one place.</p></article>
+    <article><span>02</span><h3>Make checkout clear</h3><p>Build a bill, confirm quantities and keep the stock count in sync.</p></article>
+    <article><span>03</span><h3>Know what needs care</h3><p>Review sales, low stock and upcoming expiry dates from your reports.</p></article>
+  </section>
+{% endblock %}

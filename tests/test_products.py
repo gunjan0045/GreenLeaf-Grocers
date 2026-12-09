@@ -1,5 +1,11 @@
+import sqlite3
+
+
 def login_admin(client):
-    return client.post("/login", data={"username": "test-admin", "password": "admin-pass"})
+    return client.post(
+        "/login",
+        data={"username": "test-admin", "password": "admin-pass", "role": "admin"},
+    )
 
 
 def add_product(client, **overrides):
@@ -29,7 +35,9 @@ def test_admin_can_add_product(client):
     response = add_product(client)
 
     assert response.status_code == 303
-    assert "Green Apples" in client.get("/products").text
+    products_page = client.get("/products")
+    assert "Green Apples" in products_page.text
+    assert "₹2.50" in products_page.text
 
 
 def test_product_search_and_category_filter(client):
@@ -52,6 +60,26 @@ def test_low_stock_filter(client):
 
     assert "Green Apples" in response.text
     assert "Plenty Pears" not in response.text
+
+
+def test_product_list_paginates_twelve_rows_and_keeps_category_chips(client):
+    login_admin(client)
+    with sqlite3.connect(client.app.state.database_path) as connection:
+        connection.executemany(
+            "INSERT INTO products (name, category, unit_price, stock_qty, reorder_level) VALUES (?, ?, 1, 10, 2)",
+            [(f"Product {index:02d}", "Pantry" if index % 2 else "Fruit") for index in range(25)],
+        )
+
+    first_page = client.get("/products")
+    second_page = client.get("/products?page=2")
+
+    assert "Page 1 of 3" in first_page.text
+    assert "Product 00" in first_page.text
+    assert "Product 12" not in first_page.text
+    assert 'href="/products?page=2"' in first_page.text or "page=2" in first_page.text
+    assert "Page 2 of 3" in second_page.text
+    assert "Product 12" in second_page.text
+    assert 'class="category-chip' in first_page.text
 
 
 def test_edit_updates_product_fields(client):
@@ -121,7 +149,7 @@ def test_csv_import_adds_valid_rows(client):
     assert "Apples" in client.get("/products").text
 
 
-def test_csv_import_rejects_invalid_rows_without_partial_import(client):
+def test_csv_imports_valid_rows_and_skips_invalid_rows(client):
     login_admin(client)
     add_product(client, name="Existing Product")
     csv_content = (
@@ -135,7 +163,10 @@ def test_csv_import_rejects_invalid_rows_without_partial_import(client):
         files={"file": ("products.csv", csv_content, "text/csv")},
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 200
     assert "Row 3" in response.text
+    assert "Imported 1 valid product(s)" in response.text
     assert "Existing Product" in response.text
-    assert "Apples" not in client.get("/products").text
+    products_page = client.get("/products")
+    assert "Apples" in products_page.text
+    assert "Bad Item" not in products_page.text

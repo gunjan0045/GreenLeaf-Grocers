@@ -1,6 +1,7 @@
 import csv
 import io
 import sqlite3
+from datetime import date, timedelta
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, File, Request, UploadFile
@@ -8,12 +9,14 @@ from fastapi.responses import RedirectResponse
 
 from database.db import connect_db
 from utils.auth import require_role
+from utils.flash import add_flash
 from utils.products import validate_product_data
 
 
 router = APIRouter()
 ADMIN = Depends(require_role("admin"))
 REQUIRED_CSV_COLUMNS = {"name", "category", "unit_price", "stock_qty", "reorder_level"}
+PRODUCTS_PER_PAGE = 12
 
 
 def _suppliers(database_path: str):
@@ -56,6 +59,7 @@ def products_list(
     category: str = "",
     stock: str = "all",
     message: str = "",
+    page: int = 1,
     user: dict = ADMIN,
 ):
     connection = connect_db(request.app.state.database_path)
@@ -72,15 +76,40 @@ def products_list(
         if stock == "low":
             clauses.append("stock_qty <= reorder_level")
 
-        products = connection.execute(
-            "SELECT * FROM products WHERE " + " AND ".join(clauses) + " ORDER BY name",
+        where_sql = " WHERE " + " AND ".join(clauses)
+        total_count = connection.execute(
+            "SELECT COUNT(*) FROM products" + where_sql,
             parameters,
+        ).fetchone()[0]
+        total_pages = max(1, (total_count + PRODUCTS_PER_PAGE - 1) // PRODUCTS_PER_PAGE)
+        page = min(max(page, 1), total_pages)
+        products = connection.execute(
+            "SELECT * FROM products" + where_sql + " ORDER BY name LIMIT ? OFFSET ?",
+            parameters + [PRODUCTS_PER_PAGE, (page - 1) * PRODUCTS_PER_PAGE],
         ).fetchall()
         categories = connection.execute(
             "SELECT DISTINCT category FROM products WHERE is_active = 1 ORDER BY category"
         ).fetchall()
     finally:
         connection.close()
+
+    today = date.today()
+    expiry_limit = (today + timedelta(days=15)).isoformat()
+    products = [
+        {
+            **dict(product),
+            "stock_status": (
+                "out" if product["stock_qty"] == 0
+                else "low" if product["stock_qty"] <= product["reorder_level"]
+                else "in"
+            ),
+            "expiry_soon": bool(
+                product["expiry_date"]
+                and today.isoformat() <= product["expiry_date"] <= expiry_limit
+            ),
+        }
+        for product in products
+    ]
 
     return request.app.state.templates.TemplateResponse(
         request=request,
@@ -93,6 +122,10 @@ def products_list(
             "category": category,
             "stock": stock,
             "message": message,
+            "message_type": "success",
+            "page": page,
+            "total_pages": total_pages,
+            "total_count": total_count,
         },
     )
 
@@ -125,7 +158,8 @@ async def product_create(request: Request, user: dict = ADMIN):
         connection.commit()
     finally:
         connection.close()
-    return RedirectResponse("/products?" + urlencode({"message": "Product added."}), status_code=303)
+    add_flash(request, "Product added.")
+    return RedirectResponse("/products", status_code=303)
 
 
 @router.get("/products/{product_id}/edit", name="product_edit")
@@ -170,7 +204,8 @@ async def product_update(request: Request, product_id: int, user: dict = ADMIN):
         connection.commit()
     finally:
         connection.close()
-    return RedirectResponse("/products?" + urlencode({"message": "Product updated."}), status_code=303)
+    add_flash(request, "Product updated.")
+    return RedirectResponse("/products", status_code=303)
 
 
 @router.post("/products/{product_id}/delete", name="product_delete")
@@ -181,7 +216,8 @@ def product_delete(request: Request, product_id: int, user: dict = ADMIN):
         connection.commit()
     finally:
         connection.close()
-    return RedirectResponse("/products?" + urlencode({"message": "Product archived."}), status_code=303)
+    add_flash(request, "Product archived.")
+    return RedirectResponse("/products", status_code=303)
 
 
 @router.post("/products/import", name="products_import")
@@ -193,6 +229,8 @@ async def products_import(
     contents = await file.read(2_000_001)
     errors = []
     rows_to_insert = []
+    imported_count = 0
+    message = ""
     if len(contents) > 2_000_000:
         errors.append("CSV file must be 2 MB or smaller.")
     else:
@@ -207,27 +245,38 @@ async def products_import(
                 connection = connect_db(request.app.state.database_path)
                 try:
                     for row_number, row in enumerate(reader, start=2):
-                        product, row_errors = validate_product_data(row)
+                        if None in row:
+                            product, row_errors = None, ["This row has more values than the CSV header."]
+                        else:
+                            product, row_errors = validate_product_data(row)
                         if product and not _supplier_exists(connection, product["supplier_id"]):
                             row_errors.append("The selected supplier does not exist.")
                         if row_errors:
                             errors.extend(f"Row {row_number}: {error}" for error in row_errors)
                         else:
-                            rows_to_insert.append(product)
+                            rows_to_insert.append((row_number, product))
                     if not rows_to_insert and not errors:
                         errors.append("CSV contains no product rows.")
-                    if errors:
-                        connection.rollback()
-                    else:
-                        connection.executemany(
-                            """INSERT INTO products
-                               (name, category, unit_price, stock_qty, reorder_level, expiry_date, supplier_id)
-                               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                            [tuple(product[key] for key in (
-                                "name", "category", "unit_price", "stock_qty", "reorder_level", "expiry_date", "supplier_id"
-                            )) for product in rows_to_insert],
-                        )
-                        connection.commit()
+                    for row_number, product in rows_to_insert:
+                        try:
+                            connection.execute("SAVEPOINT import_product")
+                            connection.execute(
+                                """INSERT INTO products
+                                   (name, category, unit_price, stock_qty, reorder_level, expiry_date, supplier_id)
+                                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                                tuple(product[key] for key in (
+                                    "name", "category", "unit_price", "stock_qty", "reorder_level", "expiry_date", "supplier_id"
+                                )),
+                            )
+                            connection.execute("RELEASE SAVEPOINT import_product")
+                            imported_count += 1
+                        except sqlite3.IntegrityError:
+                            connection.execute("ROLLBACK TO SAVEPOINT import_product")
+                            connection.execute("RELEASE SAVEPOINT import_product")
+                            errors.append(
+                                f"Row {row_number}: This product could not be saved. Check the values and try again."
+                            )
+                    connection.commit()
                 finally:
                     connection.close()
         except (UnicodeDecodeError, csv.Error):
@@ -235,14 +284,28 @@ async def products_import(
 
     if not errors:
         return RedirectResponse(
-            "/products?" + urlencode({"message": f"Imported {len(rows_to_insert)} products."}),
+            "/products?" + urlencode({"message": f"Imported {imported_count} products."}),
             status_code=303,
         )
 
+    if imported_count:
+        skipped_count = len({error.partition(":")[0] for error in errors if error.startswith("Row ")})
+        message = (
+            f"Imported {imported_count} valid product(s). Skipped {skipped_count} row(s) with errors; "
+            "review the details below."
+        )
+    else:
+        message = "No products were imported. Please fix the CSV errors listed below and try again."
+
     connection = connect_db(request.app.state.database_path)
     try:
+        total_count = connection.execute(
+            "SELECT COUNT(*) FROM products WHERE is_active = 1"
+        ).fetchone()[0]
+        total_pages = max(1, (total_count + PRODUCTS_PER_PAGE - 1) // PRODUCTS_PER_PAGE)
         products = connection.execute(
-            "SELECT * FROM products WHERE is_active = 1 ORDER BY name"
+            "SELECT * FROM products WHERE is_active = 1 ORDER BY name LIMIT ?",
+            (PRODUCTS_PER_PAGE,),
         ).fetchall()
         categories = connection.execute(
             "SELECT DISTINCT category FROM products WHERE is_active = 1 ORDER BY category"
@@ -260,8 +323,12 @@ async def products_import(
             "q": "",
             "category": "",
             "stock": "all",
-            "message": "",
+            "message": message,
+            "message_type": "success" if imported_count else "danger",
             "import_errors": errors,
+            "page": 1,
+            "total_pages": total_pages,
+            "total_count": total_count,
         },
-        status_code=400 if errors else 200,
+        status_code=200 if imported_count else 400,
     )

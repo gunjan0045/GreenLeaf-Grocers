@@ -14,7 +14,7 @@ def get_optional_current_user(request: Request) -> dict[str, Any] | None:
     connection.execute("PRAGMA foreign_keys = ON")
     try:
         user = connection.execute(
-            "SELECT user_id, username, role FROM users WHERE user_id = ?",
+                "SELECT user_id, username, email, full_name, role FROM users WHERE user_id = ?",
             (user_id,),
         ).fetchone()
     finally:

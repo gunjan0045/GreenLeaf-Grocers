@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Reports | GreenLeaf Grocers{% endblock %}
+{% block body_class %}app-shell{% endblock %}
+{% block main_class %}reports-page{% endblock %}
+{% block content %}
+  <div class="container py-4">
+    <div class="page-heading"><div><p class="eyebrow">Store performance</p><h1>Reports &amp; analytics</h1><p class="text-secondary">Sales, stock health and category performance for the selected period.</p></div><a class="btn btn-outline-success" href="/admin">Dashboard</a></div>
+    {% for error in errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+    <form method="get" action="/reports" class="report-filter">
+      <div><label class="form-label" for="start_date">From</label><input class="form-control" id="start_date" name="start_date" type="date" value="{{ start_date }}" required></div>
+      <div><label class="form-label" for="end_date">To</label><input class="form-control" id="end_date" name="end_date" type="date" value="{{ end_date }}" required></div>
+      <div class="metric-control"><span class="form-label">Chart</span><div class="metric-switch"><button name="metric" value="revenue" class="{% if chart_metric == 'revenue' %}is-selected{% endif %}">Revenue</button><button name="metric" value="quantity" class="{% if chart_metric == 'quantity' %}is-selected{% endif %}">Quantity</button></div></div>
+      <button class="btn btn-success filter-submit">Apply dates</button>
+    </form>
+    <section class="kpi-grid" aria-label="Key performance indicators">
+      <article class="kpi-item"><span>Revenue</span><strong>{{ kpis.total_revenue|inr }}</strong><small>Selected date range</small></article>
+      <article class="kpi-item"><span>Average bill</span><strong>{{ kpis.average_bill|inr }}</strong><small>Revenue per bill</small></article>
+      <article class="kpi-item"><span>Stock turnover</span><strong>{{ "%.2f"|format(kpis.stock_turnover) }}×</strong><small>Units sold ÷ current on-hand units</small></article>
+      <article class="kpi-item"><span>Low stock</span><strong>{{ kpis.low_stock_count }}</strong><small>At or below reorder level</small></article>
+      <article class="kpi-item"><span>Top category share</span><strong>{{ "%.1f"|format(kpis.top_category_share) }}%</strong><small>Share of item revenue</small></article>
+    </section>
+    <section class="analytics-grid">
+      <article class="report-section chart-section"><div class="section-heading"><div><p class="eyebrow">Sales by day</p><h2>{% if chart_metric == 'revenue' %}Daily revenue{% else %}Daily quantities{% endif %}</h2></div></div><p class="chart-help">Drag to zoom · scroll to zoom · use the chart toolbar to pan or reset the view.</p>{{ chart_html|safe }}</article>
+      <article class="report-section category-section"><div class="section-heading"><div><p class="eyebrow">Product mix</p><h2>Category share</h2></div></div>{% if category_chart_html %}{{ category_chart_html|safe }}{% else %}<p class="empty-state">No item sales in this date range.</p>{% endif %}</article>
+    </section>
+    <section class="report-section"><div class="section-heading"><div><p class="eyebrow">Daily performance</p><h2>Sales by day</h2></div><a class="csv-link" href="/reports/export.csv?report_type=daily&amp;start_date={{ start_date }}&amp;end_date={{ end_date }}">Download CSV &#8595;</a></div>
+      <div class="table-responsive"><table class="table"><thead><tr><th>Date</th><th>Bills</th><th>Revenue</th><th>Units</th></tr></thead><tbody>{% for row in daily %}<tr><td>{{ row.day }}</td><td>{{ row.bill_count }}</td><td>{{ row.revenue|inr }}</td><td>{{ row.quantity }}</td></tr>{% else %}<tr><td colspan="4" class="empty-state">No sales in this date range.</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+    <section class="report-section"><div class="section-heading"><div><p class="eyebrow">Monthly trend</p><h2>Revenue over time</h2></div><a class="csv-link" href="/reports/export.csv?report_type=monthly&amp;start_date={{ start_date }}&amp;end_date={{ end_date }}">Download CSV &#8595;</a></div>
+      <div class="table-responsive"><table class="table"><thead><tr><th>Month</th><th>Bills</th><th>Revenue</th><th>Units</th></tr></thead><tbody>{% for row in monthly %}<tr><td>{{ row.month }}</td><td>{{ row.bill_count }}</td><td>{{ row.revenue|inr }}</td><td>{{ row.quantity }}</td></tr>{% else %}<tr><td colspan="4" class="empty-state">No monthly sales to show.</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+    <section class="analytics-grid analytics-grid--tables">
+      <article class="report-section"><div class="section-heading"><div><p class="eyebrow">Best sellers</p><h2>Top 10 products</h2></div><a class="csv-link" href="/reports/export.csv?report_type=top-products&amp;start_date={{ start_date }}&amp;end_date={{ end_date }}">CSV</a></div><div class="table-responsive"><table class="table"><thead><tr><th>Product</th><th>Category</th><th>Units</th><th>Revenue</th></tr></thead><tbody>{% for row in top_products %}<tr><td>{{ row.name }}</td><td>{{ row.category }}</td><td>{{ row.quantity }}</td><td>{{ row.revenue|inr }}</td></tr>{% else %}<tr><td colspan="4" class="empty-state">No product sales.</td></tr>{% endfor %}</tbody></table></div></article>
+      <article class="report-section"><div class="section-heading"><div><p class="eyebrow">Category contribution</p><h2>Category breakdown</h2></div><a class="csv-link" href="/reports/export.csv?report_type=category-share&amp;start_date={{ start_date }}&amp;end_date={{ end_date }}">CSV</a></div><div class="table-responsive"><table class="table"><thead><tr><th>Category</th><th>Revenue</th><th>Share</th></tr></thead><tbody>{% for row in category_share %}<tr><td>{{ row.category }}</td><td>{{ row.revenue|inr }}</td><td>{{ "%.1f"|format(row.share_pct) }}%</td></tr>{% else %}<tr><td colspan="3" class="empty-state">No category sales.</td></tr>{% endfor %}</tbody></table></div></article>
+    </section>
+    <section class="report-section"><div class="section-heading"><div><p class="eyebrow">Inventory attention</p><h2>Stock and expiry alerts</h2></div></div>
+      <div class="analytics-grid analytics-grid--tables">
+        <div><div class="section-heading section-heading--small"><h3>Low stock <span>{{ alert_counts.low_stock }}</span></h3><a class="csv-link" href="/reports/export.csv?report_type=low-stock">CSV</a></div><div class="table-responsive"><table class="table"><thead><tr><th>Product</th><th>Stock</th><th>Reorder at</th></tr></thead><tbody>{% for row in low_stock %}<tr><td>{{ row.name }}</td><td>{{ row.stock_qty }}</td><td>{{ row.reorder_level }}</td></tr>{% else %}<tr><td colspan="3" class="empty-state">No low-stock products.</td></tr>{% endfor %}</tbody></table></div></div>
+        <div><div class="section-heading section-heading--small"><h3>Near expiry <span>{{ alert_counts.near_expiry }}</span></h3><a class="csv-link" href="/reports/export.csv?report_type=near-expiry">CSV</a></div><div class="table-responsive"><table class="table"><thead><tr><th>Product</th><th>Category</th><th>Expiry</th></tr></thead><tbody>{% for row in near_expiry %}<tr><td>{{ row.name }}</td><td>{{ row.category }}</td><td>{{ row.expiry_date }}</td></tr>{% else %}<tr><td colspan="3" class="empty-state">No products expiring in 15 days.</td></tr>{% endfor %}</tbody></table></div></div>
+      </div>
+      <div class="section-heading section-heading--small slow-heading"><h3>Slow moving <span>under 5 units in 30 days</span></h3><a class="csv-link" href="/reports/export.csv?report_type=slow-moving">CSV</a></div>
+      <div class="table-responsive"><table class="table"><thead><tr><th>Product</th><th>Category</th><th>Units sold</th><th>Current stock</th></tr></thead><tbody>{% for row in slow_moving %}<tr><td>{{ row.name }}</td><td>{{ row.category }}</td><td>{{ row.units_sold }}</td><td>{{ row.stock_qty }}</td></tr>{% else %}<tr><td colspan="4" class="empty-state">No slow-moving products.</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+  </div>
+{% endblock %}

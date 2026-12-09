@@ -1,28 +1,33 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in | GreenLeaf Grocers</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="/static/site.css" rel="stylesheet">
-</head>
-<body class="bg-light">
-  <main class="container py-5" style="max-width: 460px;">
-    <h1 class="h3 mb-1">GreenLeaf Grocers</h1>
-    <p class="text-secondary mb-4">Inventory and sales management</p>
-    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
-    <form method="post" action="/login" class="bg-white border rounded p-4">
-      <div class="mb-3">
-        <label for="username" class="form-label">Username</label>
-        <input id="username" name="username" class="form-control" autocomplete="username" required>
+{% extends "base.html" %}
+{% block title %}Sign in | GreenLeaf Grocers{% endblock %}
+{% block body_class %}auth-shell{% endblock %}
+{% block content %}
+  <main class="auth-layout auth-layout--compact">
+    <section class="brand-panel brand-panel--compact">
+      <p class="eyebrow">{{ role }} access</p>
+      <h1>Good work<br>starts here.</h1>
+      <p class="brand-copy">Your store, your workflow. Sign in to continue to GreenLeaf Grocers.</p>
+      <div class="brand-stamp"><span>GL</span><div><strong>GREENLEAF</strong><small>GROCERIES · EST. DAILY</small></div></div>
+    </section>
+    <section class="portal-panel">
+      <p class="eyebrow">Account access</p>
+      <h2>Sign in</h2>
+      <p class="panel-copy">Choose the account type you use at the store.</p>
+      <div class="role-switch" aria-label="Account type">
+        <a href="/login?role=admin" class="{% if role == 'admin' %}is-selected{% endif %}">Admin</a>
+        <a href="/login?role=cashier" class="{% if role == 'cashier' %}is-selected{% endif %}">Cashier</a>
       </div>
-      <div class="mb-3">
-        <label for="password" class="form-label">Password</label>
-        <input id="password" name="password" type="password" class="form-control" autocomplete="current-password" required>
-      </div>
-      <button class="btn btn-success w-100" type="submit">Sign in</button>
-    </form>
+      {% if created %}<div class="notice notice--success">Account created. You can sign in now.</div>{% endif %}
+      {% if error %}<div class="notice notice--error" role="alert">{{ error }}</div>{% endif %}
+      <form method="post" action="/login" class="auth-form">
+        <input type="hidden" name="role" value="{{ role }}">
+        <label for="email">Email address</label><input id="email" name="email" type="text" inputmode="email" class="form-control" autocomplete="email" placeholder="name@example.com" required>
+        <small class="auth-legacy-note">Existing accounts without an email can use their previous username and password.</small>
+        <label for="password">Password</label><input id="password" name="password" type="password" class="form-control" autocomplete="current-password" required>
+        <button class="primary-action" type="submit">Continue as {{ role }} <span aria-hidden="true">&#8594;</span></button>
+      </form>
+      <p class="form-footnote">New to GreenLeaf? <a href="/signup?role={{ role }}">Create a {{ role }} account</a></p>
+      <p class="security-note">Your account access is limited to its assigned role.</p>
+    </section>
   </main>
-</body>
-</html>
+{% endblock %}

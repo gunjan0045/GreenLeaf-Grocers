@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Create {{ role }} account | GreenLeaf Grocers{% endblock %}
+{% block body_class %}auth-shell{% endblock %}
+{% block content %}
+  <main class="auth-layout auth-layout--compact">
+    <section class="brand-panel brand-panel--compact"><p class="eyebrow">Join the team</p><h1>A fresh start<br>at GreenLeaf.</h1><p class="brand-copy">Create a store account for the work you do.</p><div class="brand-stamp"><span>GL</span><div><strong>GREENLEAF</strong><small>GROCERIES · EST. DAILY</small></div></div></section>
+    <section class="portal-panel">
+      <p class="eyebrow">New account</p><h2>Create account</h2><p class="panel-copy">Select your role and set your sign-in details.</p>
+      {% if error %}<div class="notice notice--error" role="alert">{{ error }}</div>{% endif %}
+      <div class="role-switch" aria-label="Account type"><a href="/signup?role=admin" class="{% if role == 'admin' %}is-selected{% endif %}">Admin</a><a href="/signup?role=cashier" class="{% if role == 'cashier' %}is-selected{% endif %}">Cashier</a></div>
+      {% if role == 'admin' and not admin_signup_enabled %}<div class="notice notice--info">Admin sign-up needs an owner to configure <code>ADMIN_SIGNUP_CODE</code>. Existing admins can sign in.</div>{% endif %}
+      <form method="post" action="/signup" class="auth-form">
+        <input type="hidden" name="role" value="{{ role }}">
+        <label for="full_name">Full name</label><input id="full_name" name="full_name" value="{{ full_name or '' }}" class="form-control" autocomplete="name" maxlength="100" required>
+        <label for="email">Email address</label><input id="email" name="email" type="email" value="{{ email or '' }}" class="form-control" autocomplete="email" maxlength="254" placeholder="name@example.com" required>
+        <label for="password">Password</label><input id="password" name="password" type="password" class="form-control" autocomplete="new-password" minlength="8" required>
+        <label for="confirm_password">Confirm password</label><input id="confirm_password" name="confirm_password" type="password" class="form-control" autocomplete="new-password" minlength="8" required>
+        <button class="password-toggle" type="button" data-password-toggle aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i><span>Show passwords</span></button>
+        {% if role == 'admin' %}<label for="admin_code">Admin registration code</label><input id="admin_code" name="admin_code" type="password" class="form-control" autocomplete="off" required>{% endif %}
+        <button class="primary-action" type="submit">Create {{ role }} account <span aria-hidden="true">&#8594;</span></button>
+      </form>
+      <p class="form-footnote">Already registered? <a href="/login?role={{ role }}">Sign in</a></p>
+    </section>
+  </main>
+  <script>
+    const passwordToggle = document.querySelector("[data-password-toggle]");
+    passwordToggle?.addEventListener("click", () => {
+      const passwordFields = [document.querySelector("#password"), document.querySelector("#confirm_password")];
+      const shouldShow = passwordFields[0].type === "password";
+      passwordFields.forEach((field) => { field.type = shouldShow ? "text" : "password"; });
+      passwordToggle.setAttribute("aria-pressed", String(shouldShow));
+      passwordToggle.querySelector("span").textContent = shouldShow ? "Hide passwords" : "Show passwords";
+      passwordToggle.querySelector("i").className = shouldShow ? "bi bi-eye-slash" : "bi bi-eye";
+    });
+  </script>
+{% endblock %}
