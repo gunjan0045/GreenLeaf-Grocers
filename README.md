@@ -7,7 +7,7 @@ Inventory and Sales Management System with a role-based dashboard, billing, and 
 - Email-based admin/cashier signup and sign-in, hashed passwords, and server-side role checks. New accounts use the normalized email as their sign-in identity.
 - All displayed money uses Indian rupees (INR), with Indian digit grouping and two paise decimals.
 - Cashier self-registration. Admin self-registration requires an owner-provided `ADMIN_SIGNUP_CODE`; an existing admin account can also be created from the command line.
-- Admin product add, edit, archive, search, category/low-stock filters, and CSV import. CSV imports validate the complete file before inserting any rows.
+- Admin product add, edit, archive, search, category/low-stock filters, and CSV import. CSV imports keep valid rows and show friendly row-level errors for rejected rows.
 - Cashier multi-item billing, discount validation, atomic sale creation and stock deduction, printable receipts, and bill CSV downloads.
 - Cashier recent-bills page for reopening receipts. Startup migration adds the new fields to existing sales, assigns legacy bill numbers, and marks historical bills Paid without deleting sales or sale items.
 - A safe startup migration adds payment fields to existing sales, assigns legacy bill numbers, and treats historical sales as Paid without dropping bill or item records.
@@ -24,7 +24,7 @@ Run these commands from the project folder in PowerShell:
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-$env:SESSION_SECRET = "replace-with-a-private-random-value"
+$env:SECRET_KEY = "replace-with-a-private-random-value"
 python -m database.create_admin
 python seed_data.py
 python -m uvicorn app:app --reload --port 8000
@@ -42,7 +42,30 @@ $env:ADMIN_SIGNUP_CODE = "choose-a-private-owner-code"
 python -m uvicorn app:app --reload --port 8000
 ```
 
-The app defaults to `database/inventory.db`. Set `DATABASE_PATH` before running the admin-creation, seed, or server commands to use a different SQLite file. Set a private `SESSION_SECRET` outside local development.
+The app uses absolute paths derived from `BASE_DIR` (the folder containing `app.py`). By default the database is `BASE_DIR/greenleaf.db`; the schema is `BASE_DIR/schema.sql`, templates and static files are loaded from their absolute directories, and `BASE_DIR/csv` plus `BASE_DIR/exports` are created at startup. Set `DATABASE_PATH` only when you intentionally want another absolute SQLite file.
+
+If an older `database/inventory.db` is present and the new `greenleaf.db` is still empty, startup copies the old data into the new location once. This keeps existing users, products, and sales available after the path change.
+
+For local development, create an untracked `local_settings.json` beside `app.py` if you do not want to set environment variables:
+
+```json
+{
+  "SECRET_KEY": "replace-with-a-private-random-value",
+  "ADMIN_SIGNUP_CODE": "choose-a-private-owner-code"
+}
+```
+
+Environment variables take priority over `local_settings.json`. Both `local_settings.json` and all SQLite `*.db` files are ignored by Git.
+
+## PythonAnywhere
+
+Upload the project, install the packages from `requirements.txt` in a PythonAnywhere virtualenv, and set the web app's working directory to the project folder. In the WSGI file, import the FastAPI ASGI application:
+
+```python
+from app import app
+```
+
+Set `SECRET_KEY` and `ADMIN_SIGNUP_CODE` in PythonAnywhere environment variables (or keep them in the untracked `local_settings.json`). Reload the web app after changing settings. Do not commit secrets or the database file.
 
 ## Tests
 
@@ -131,7 +154,7 @@ The app keeps HTML rendering in Jinja2 templates, request handling in FastAPI ro
 
 ### Challenges
 
-The main correctness challenge was preventing overselling when a bill contains multiple products. The billing route validates the requested quantities, starts an immediate SQLite transaction, and only commits after each stock update and sale-item insert succeeds. CSV import similarly validates all rows before committing.
+The main correctness challenge was preventing overselling when a bill contains multiple products. The billing route validates the requested quantities, starts an immediate SQLite transaction, and only commits after each stock update and sale-item insert succeeds. CSV import validates each row independently, saves valid rows, and reports rejected rows without losing the valid products.
 
 ### Learnings
 

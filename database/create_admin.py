@@ -4,11 +4,13 @@ import sqlite3
 
 from werkzeug.security import generate_password_hash
 
+from config import get_database_path
 from database.db import connect_db, init_db
 
 
 def main() -> None:
-    init_db()
+    database_path = get_database_path()
+    init_db(database_path)
     full_name = input("Admin full name: ").strip()
     email = input("Admin email: ").strip().casefold()
     password = getpass("Admin password: ")
@@ -18,7 +20,7 @@ def main() -> None:
         return
 
     try:
-        with connect_db() as connection:
+        with connect_db(database_path) as connection:
             connection.execute(
                 "INSERT INTO users (username, email, full_name, password_hash, role) VALUES (?, ?, ?, ?, 'admin')",
                 (email, email, full_name, generate_password_hash(password)),

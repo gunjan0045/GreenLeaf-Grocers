@@ -5,6 +5,7 @@ import secrets
 
 from werkzeug.security import generate_password_hash
 
+from config import get_database_path
 from database.db import connect_db, init_db
 
 
@@ -28,8 +29,9 @@ SALE_COUNT = 650
 
 
 def seed_database(database_path=None, announce=True):
-    init_db(database_path)
-    connection = connect_db(database_path)
+    resolved_database_path = get_database_path() if database_path is None else str(database_path)
+    init_db(resolved_database_path)
+    connection = connect_db(resolved_database_path)
     generated_password = None
     try:
         # The marker is committed with the data so a retry never duplicates the batch.

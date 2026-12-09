@@ -21,8 +21,8 @@
       {% if error %}<div class="notice notice--error" role="alert">{{ error }}</div>{% endif %}
       <form method="post" action="/login" class="auth-form">
         <input type="hidden" name="role" value="{{ role }}">
-        <label for="email">Email address</label><input id="email" name="email" type="text" inputmode="email" class="form-control" autocomplete="email" placeholder="name@example.com" required>
-        <small class="auth-legacy-note">Existing accounts without an email can use their previous username and password.</small>
+        <label for="email">Email address or username</label><input id="email" name="email" type="text" inputmode="email" class="form-control" autocomplete="username" placeholder="name@example.com or username" required>
+        <small class="auth-legacy-note">Existing accounts without an email can use their previous username and password here.</small>
         <label for="password">Password</label><input id="password" name="password" type="password" class="form-control" autocomplete="current-password" required>
         <button class="primary-action" type="submit">Continue as {{ role }} <span aria-hidden="true">&#8594;</span></button>
       </form>

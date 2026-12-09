@@ -1,10 +1,9 @@
-import os
-
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 
 from utils.auth import get_optional_current_user, get_current_user, require_role
 from utils.analytics import build_admin_dashboard_data, build_cashier_dashboard_data
+from config import get_setting
 
 
 router = APIRouter()
@@ -18,7 +17,7 @@ def home(request: Request, user: dict | None = Depends(get_optional_current_user
     return request.app.state.templates.TemplateResponse(
         request=request,
         name="home.html",
-        context={"admin_signup_enabled": bool(os.environ.get("ADMIN_SIGNUP_CODE"))},
+        context={"admin_signup_enabled": bool(get_setting("ADMIN_SIGNUP_CODE"))},
     )
 
 
