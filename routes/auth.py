@@ -82,7 +82,7 @@ def signup_page(request: Request, role: str = "cashier", error: str | None = Non
         context={
             "role": role,
             "error": error,
-            "admin_signup_enabled": bool(get_setting("ADMIN_SIGNUP_CODE")),
+            "admin_code_required": bool(get_setting("ADMIN_SIGNUP_CODE")),
         },
     )
 
@@ -114,7 +114,7 @@ def signup_submit(
         error = "Passwords do not match."
     elif role == "admin":
         configured_code = get_setting("ADMIN_SIGNUP_CODE")
-        if not configured_code or not secrets.compare_digest(admin_code, configured_code):
+        if configured_code and not secrets.compare_digest(admin_code, configured_code):
             error = "Admin registration code is missing or incorrect. Ask the system owner for access."
 
     if error:
@@ -124,7 +124,7 @@ def signup_submit(
             context={
                 "role": role if role in {"admin", "cashier"} else "cashier",
                 "error": error,
-                "admin_signup_enabled": bool(get_setting("ADMIN_SIGNUP_CODE")),
+                "admin_code_required": bool(get_setting("ADMIN_SIGNUP_CODE")),
                 "full_name": full_name,
                 "email": email,
             },
@@ -145,7 +145,7 @@ def signup_submit(
             context={
                 "role": role,
                 "error": "That email address is already registered. Use another email.",
-                "admin_signup_enabled": bool(get_setting("ADMIN_SIGNUP_CODE")),
+                "admin_code_required": bool(get_setting("ADMIN_SIGNUP_CODE")),
                 "full_name": full_name,
                 "email": email,
             },

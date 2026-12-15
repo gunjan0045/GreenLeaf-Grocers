@@ -17,7 +17,7 @@ def home(request: Request, user: dict | None = Depends(get_optional_current_user
     return request.app.state.templates.TemplateResponse(
         request=request,
         name="home.html",
-        context={"admin_signup_enabled": bool(get_setting("ADMIN_SIGNUP_CODE"))},
+        context={"admin_code_required": bool(get_setting("ADMIN_SIGNUP_CODE"))},
     )
 
 

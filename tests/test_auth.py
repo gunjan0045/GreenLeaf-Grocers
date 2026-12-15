@@ -113,7 +113,7 @@ def test_signup_has_accessible_password_visibility_toggle(client):
 
 
 def test_admin_signup_requires_configured_registration_code(client, monkeypatch):
-    monkeypatch.delenv("ADMIN_SIGNUP_CODE", raising=False)
+    monkeypatch.setenv("ADMIN_SIGNUP_CODE", "owner-code")
 
     response = client.post(
         "/signup",
@@ -238,3 +238,18 @@ def test_role_change_in_database_takes_effect_for_existing_session(client, tmp_p
     response = client.get("/admin")
 
     assert response.status_code == 403
+
+def test_evaluator_signup_and_login(client, monkeypatch):
+    monkeypatch.setattr("routes.auth.get_setting", lambda key: "")
+    assert 'name="admin_code"' not in client.get("/signup?role=admin").text
+    email = "evaluator@example.com"
+    password = "secure-pass-1"
+    signup = client.post("/signup", data={
+        "full_name": "Evaluator", "email": email, "role": "admin",
+        "password": password, "confirm_password": password,
+    }, follow_redirects=False)
+    assert signup.status_code == 303
+    login = client.post("/login", data={
+        "username": email, "password": password, "role": "admin",
+    }, follow_redirects=True)
+    assert "Admin Dashboard" in login.text

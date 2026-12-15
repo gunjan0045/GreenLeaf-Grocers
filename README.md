@@ -6,7 +6,7 @@ Inventory and Sales Management System with a role-based dashboard, billing, and 
 
 - Email-based admin/cashier signup and sign-in, hashed passwords, and server-side role checks. New accounts use the normalized email as their sign-in identity.
 - All displayed money uses Indian rupees (INR), with Indian digit grouping and two paise decimals.
-- Cashier self-registration. Admin self-registration requires an owner-provided `ADMIN_SIGNUP_CODE`; an existing admin account can also be created from the command line.
+- Cashier self-registration. Admin self-registration is open to anyone unless you set `ADMIN_SIGNUP_CODE`; an existing admin account can also be created from the command line.
 - Admin product add, edit, archive, search, category/low-stock filters, and CSV import. CSV imports keep valid rows and show friendly row-level errors for rejected rows.
 - Cashier multi-item billing, discount validation, atomic sale creation and stock deduction, printable receipts, and bill CSV downloads.
 - Cashier recent-bills page for reopening receipts. Startup migration adds the new fields to existing sales, assigns legacy bill numbers, and marks historical bills Paid without deleting sales or sale items.
@@ -35,7 +35,7 @@ Open `http://127.0.0.1:8000`. The admin creation command prompts for a full name
 Startup adds an email column/index without deleting existing users. New signups must provide a valid email. Existing accounts whose email is still blank can temporarily continue to sign in with their previous username and password; new email accounts cannot authenticate with an unrelated username.
 
 
-Set `ADMIN_SIGNUP_CODE` in the same PowerShell session before starting the server if you want to enable admin self-registration:
+Set `ADMIN_SIGNUP_CODE` in the same PowerShell session before starting the server if you want to restrict admin self-registration:
 
 ```powershell
 $env:ADMIN_SIGNUP_CODE = "choose-a-private-owner-code"

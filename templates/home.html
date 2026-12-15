@@ -20,7 +20,7 @@
         <div class="access-card-top"><span class="role-icon role-icon--admin">A</span><span class="role-caption">01 / MANAGEMENT</span></div>
         <h3>Admin</h3><p>Products, stock and store setup.</p>
         <div class="access-actions"><a class="primary-action" href="/login?role=admin">Admin sign in <span aria-hidden="true">&#8594;</span></a><a class="secondary-action" href="/signup?role=admin">Create admin account</a></div>
-        {% if not admin_signup_enabled %}<small class="access-note">Admin registration requires an owner setup code.</small>{% endif %}
+        {% if admin_code_required %}<small class="access-note">Admin registration requires an owner setup code.</small>{% endif %}
       </article>
       <article class="access-card access-card--cashier">
         <div class="access-card-top"><span class="role-icon role-icon--cashier">C</span><span class="role-caption">02 / CHECKOUT</span></div>
